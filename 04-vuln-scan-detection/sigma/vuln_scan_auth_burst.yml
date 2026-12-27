@@ -1,0 +1,80 @@
+# Module 04 - Credentialed vulnerability scan / network authentication burst
+#
+# Modern Sigma CORRELATION rule (multi-document YAML):
+#   (1) a base rule that matches each successful network (Type-3) logon, and
+#   (2) an event_count correlation that fires when a SINGLE source IP produces
+#       a burst of them within a short window.
+#
+# The durable signal is BEHAVIOURAL - the rate of authentication from one
+# source - not a tool name, port, or user-agent an operator can change.
+# A credentialed scanner cannot run authenticated checks without
+# authenticating a great many times in a short period; that is the fingerprint.
+
+title: Successful Network Logon (Type 3)
+name: successful_network_logon_type3
+status: experimental
+description: >
+  Base event - a single successful network (Type 3) logon. Not alertable on
+  its own (ordinary file-share / service traffic is Type 3 too); it exists only
+  to be counted by the auth-burst correlation below.
+references:
+  - https://learn.microsoft.com/windows/security/threat-protection/auditing/event-4624
+author: cyberarber
+date: 2026-12-17
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4624
+    LogonType: 3
+  # To also catch a Kerberos-configured scanner, leave AuthenticationPackageName
+  # unconstrained (as here). To scope tightly to the observed lab behaviour,
+  # add:  AuthenticationPackageName: 'NTLM'
+  condition: selection
+level: informational
+---
+title: Credentialed Vulnerability Scan / Network Authentication Burst
+id: c4e1b9a7-2d83-4f16-9a5e-7b0c6d2f8e41
+status: experimental
+description: >
+  Detects a burst of successful network (Type 3) logons originating from a
+  single source IP within a short window - the authentication signature of a
+  credentialed vulnerability scanner (Nessus/Tenable, Qualys, Rapid7, OpenVAS)
+  or an adversary performing credentialed host enumeration with valid accounts.
+  A sanctioned scanner produces the identical pattern, so the intended
+  deployment is to allow-list known-good scanner IPs and alert on everything else.
+  Validated in lab 2026-12-17: a Nessus credentialed scan of DC01 (10.10.10.10)
+  from 10.10.10.60 generated ~1,400 Event 4624 / LogonType 3 NTLM logons for a
+  single account in ~11 minutes - a dense, unmistakable burst (~28x this
+  rule's threshold).
+references:
+  - https://attack.mitre.org/techniques/T1046/
+  - https://attack.mitre.org/techniques/T1078/002/
+  - https://learn.microsoft.com/windows/security/threat-protection/auditing/event-4624
+author: cyberarber
+date: 2026-12-17
+tags:
+  - attack.discovery
+  - attack.t1046
+  - attack.defense-evasion
+  - attack.t1078.002
+correlation:
+  type: event_count
+  rules:
+    - successful_network_logon_type3
+  group-by:
+    - IpAddress
+  timespan: 5m
+  condition:
+    gte: 50          # tune to above-normal-peak for YOUR environment
+fields:
+  - IpAddress
+  - WorkstationName
+  - TargetUserName
+  - AuthenticationPackageName
+falsepositives:
+  - Authorized / scheduled vulnerability scans (allow-list the scanner's source IP)
+  - Authentication proxies, VPN concentrators, or busy service accounts fronting many logons from one IP
+  - Vulnerability-management collectors, patch tooling (SCCM), or backup agents
+level: high

@@ -1,0 +1,60 @@
+title: Privileged NTLM Network Logon From Unexpected Host (NTLM Relay / Pass-the-Hash)
+id: 7c0f1b2a-6d3e-4a91-9b2c-2f5e9c1a4d10
+status: experimental
+description: |
+  Detects a successful network (type 3) logon that was authenticated with NTLM
+  for a privileged account. In a Kerberos-first Active Directory, administrative
+  logons to member servers are normally Kerberos; an NTLM type-3 logon for an
+  admin account is a strong indicator of NTLM relay (T1557.001) or
+  pass-the-hash (T1550.002).
+
+  Validated in lab 2026-12-15: impacket-ntlmrelayx on the attacker host
+  (10.10.10.5) relayed a coerced Administrator authentication to member server
+  WS02 (10.10.10.30) and dumped its local SAM. Windows logged event 4624,
+  LogonType 3, AuthenticationPackageName NTLM, TargetUserName Administrator,
+  IpAddress 10.10.10.5. Wazuh's built-in rule 92657 independently flagged the
+  same event as a possible pass-the-hash attack.
+references:
+  - https://attack.mitre.org/techniques/T1557/001/
+  - https://attack.mitre.org/techniques/T1550/002/
+  - https://www.thehacker.recipes/ad/movement/ntlm/relay
+author: cyberarber
+date: 2026-12-15
+tags:
+  - attack.credential-access
+  - attack.lateral-movement
+  - attack.t1557.001
+  - attack.t1550.002
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4624
+    LogonType: 3
+    AuthenticationPackageName: 'NTLM'
+    TargetUserName|endswith: 'Administrator'
+  # Exclude source hosts that are *expected* to perform privileged NTLM logons
+  # (domain controllers, sanctioned admin jump hosts). Inventory these per-site.
+  filter_known_sources:
+    IpAddress:
+      - '10.10.10.10'   # DC01 - legitimate infrastructure
+  # Local/loopback and ANONYMOUS noise
+  filter_noise:
+    IpAddress:
+      - '-'
+      - '127.0.0.1'
+      - '::1'
+  condition: selection and not filter_known_sources and not filter_noise
+fields:
+  - IpAddress
+  - TargetUserName
+  - WorkstationName
+  - LogonType
+  - AuthenticationPackageName
+falsepositives:
+  - Legacy applications, backup agents, or scanners that authenticate admin
+    accounts over NTLM instead of Kerberos (inventory and add to filter).
+  - Direct-IP admin access to a server (bypasses Kerberos SPN -> falls back to
+    NTLM); should be rare and worth reviewing regardless.
+level: high

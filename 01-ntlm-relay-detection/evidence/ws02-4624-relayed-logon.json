@@ -1,0 +1,33 @@
+{
+  "_comment": "Wazuh alert captured on WS02 (10.10.10.30) when impacket-ntlmrelayx relayed a coerced Administrator auth from the attacker host and dumped the local SAM. Lab data, internal IPs only.",
+  "timestamp": "2026-12-15T07:38:51.810+0000",
+  "agent": { "name": "LAB-WS02" },
+  "rule": {
+    "id": "92657",
+    "level": 6,
+    "description": "Successful Remote Logon Detected - User:\\Administrator - NTLM authentication, possible pass-the-hash attack"
+  },
+  "data": {
+    "win": {
+      "system": { "eventID": "4624", "channel": "Security" },
+      "eventdata": {
+        "targetUserName": "Administrator",
+        "ipAddress": "10.10.10.5",
+        "authenticationPackageName": "NTLM",
+        "workstationName": "LAB-DC01",
+        "logonType": "3"
+      }
+    }
+  },
+  "relay_tool_output": [
+    "smb://LAB/ADMINISTRATOR@10.10.10.30 -> Target system bootKey: <redacted>",
+    "smb://LAB/ADMINISTRATOR@10.10.10.30 -> Dumping local SAM hashes (uid:rid:lmhash:nthash)",
+    "Administrator:500:<LM>:<NTLM-hash REDACTED>:::",
+    "Guest:501:<LM>:<NTLM-hash REDACTED> (account disabled)",
+    "DefaultAccount:503:<redacted>",
+    "WDAGUtilityAccount:504:<redacted>",
+    "smb://LAB/ADMINISTRATOR@10.10.10.30 -> Done dumping SAM hashes for host: 10.10.10.30",
+    "smb://LAB/ADMINISTRATOR@10.10.10.30 -> Stopping service RemoteRegistry"
+  ],
+  "_redaction_note": "Real bootKey and NT hashes removed. The relay succeeded and dumped the full local SAM; credential material is never published, even from a disposable lab. The detection signal is the 4624 NTLM network logon above, not the hashes."
+}

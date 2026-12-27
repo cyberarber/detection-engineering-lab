@@ -1,0 +1,42 @@
+{
+  "_source": "EVTX-ATTACK-SAMPLES / Credential Access / CA_DCSync_4662.evtx (public community dataset, 'insecurebank.local' test domain - no real PII or credential material)",
+  "_comment": "Event 4662 records recorded on the DC when a non-DC account (Administrator) exercised directory replication rights (DCSync). 4662 carries NO password hashes - the detection signal is the replication control-access GUID in Properties plus the Control-Access mask (0x100), not any credential. Field values below are the raw forms as they appear in the Windows Security log; the right names in '_right' are annotations for the reader, not separate log fields.",
+  "events": [
+    {
+      "TimeCreated": "2019-05-08T02:10:43.487Z",
+      "Computer": "DC1.insecurebank.local",
+      "EventID": 4662,
+      "SubjectUserName": "Administrator",
+      "SubjectDomainName": "insecurebank",
+      "ObjectServer": "DS",
+      "ObjectType": "19195a5b-6da0-11d0-afd3-00c04fd930c9",
+      "_objectType_name": "domainDNS",
+      "AccessMask": "0x100",
+      "_accessMask_name": "Control Access",
+      "Properties": "%%7688 {1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}",
+      "_right": "DS-Replication-Get-Changes",
+      "verdict": "FIRES (Administrator is neither a machine '$' account nor a sync account; Properties carries the replication GUID)"
+    },
+    {
+      "TimeCreated": "2019-05-08T02:10:43.487Z",
+      "Computer": "DC1.insecurebank.local",
+      "EventID": 4662,
+      "SubjectUserName": "Administrator",
+      "SubjectDomainName": "insecurebank",
+      "ObjectServer": "DS",
+      "ObjectType": "19195a5b-6da0-11d0-afd3-00c04fd930c9",
+      "_objectType_name": "domainDNS",
+      "AccessMask": "0x100",
+      "_accessMask_name": "Control Access",
+      "Properties": "%%7688 {1131f6ad-9c07-11d1-f79f-00c04fc2dcd2}",
+      "_right": "DS-Replication-Get-Changes-All",
+      "verdict": "FIRES"
+    }
+  ],
+  "validation": "Verified programmatically (see Module 03 verify step). Both events above carry a replication control-access GUID and the 0x100 Control-Access mask by SubjectUserName 'Administrator' -> BOTH match the rule selection and are NOT removed by filter_* (Administrator is not a '$' machine account nor an MSOL_/AAD_ sync account). Synthetic checks: a DC machine account ('DC01$') and a sync account ('MSOL_...') performing the same operation ARE excluded by the filters; an arbitrary non-replicator account fires. The pair Get-Changes + Get-Changes-All is the canonical DCSync signature.",
+  "guid_reference": {
+    "1131f6aa-9c07-11d1-f79f-00c04fc2dcd2": "DS-Replication-Get-Changes (Microsoft AD schema, verified)",
+    "1131f6ad-9c07-11d1-f79f-00c04fc2dcd2": "DS-Replication-Get-Changes-All (Microsoft AD schema, verified)",
+    "89e95b76-444d-4c62-991a-0facbeda640c": "DS-Replication-Get-Changes-In-Filtered-Set (Microsoft AD schema, verified; covered by the rule, not present in this 2-event sample)"
+  }
+}

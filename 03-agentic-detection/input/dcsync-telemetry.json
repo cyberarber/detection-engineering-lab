@@ -1,0 +1,34 @@
+{
+  "_source": "EVTX-ATTACK-SAMPLES / Credential Access / CA_DCSync_4662.evtx (public community dataset, 'insecurebank.local' test domain - no real PII or credential material)",
+  "_comment": "3x Event 4662 recorded on the DC when a non-DC account exercised directory replication rights (DCSync). 4662 carries NO password hashes - the detection signal is the replication control-access GUIDs in Properties, not any credential.",
+  "events": [
+    {
+      "TimeCreated": "2019-05-08T02:10:43.487Z",
+      "Computer": "DC1.insecurebank.local",
+      "EventID": 4662,
+      "SubjectUserName": "Administrator",
+      "SubjectDomainName": "insecurebank",
+      "ObjectServer": "DS",
+      "ObjectType": "{19195a5b-6da0-11d0-afd3-00c04fd930c9} (domainDNS)",
+      "AccessMask": "0x100 (Control Access)",
+      "Properties": "%%7688, {1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}  = DS-Replication-Get-Changes",
+      "verdict": "FIRES (Administrator is neither a machine '$' account nor a sync account)"
+    },
+    {
+      "TimeCreated": "2019-05-08T02:10:43.487Z",
+      "Computer": "DC1.insecurebank.local",
+      "EventID": 4662,
+      "SubjectUserName": "Administrator",
+      "Properties": "%%7688, {1131f6ad-9c07-11d1-f79f-00c04fc2dcd2}  = DS-Replication-Get-Changes-All",
+      "verdict": "FIRES"
+    },
+    {
+      "TimeCreated": "2019-05-08T02:10:43.487Z",
+      "EventID": 4662,
+      "SubjectUserName": "Administrator",
+      "Properties": "(replication control-access right)",
+      "verdict": "FIRES"
+    }
+  ],
+  "validation": "sigma/dcsync_replication_rights_abuse.yml selection matched all 3 events; no filter_* clause excluded 'Administrator'. Result: 3/3 true positives, 0 filtered. A legitimate DC (machine account ending in '$') would have been excluded by filter_machine_accounts."
+}

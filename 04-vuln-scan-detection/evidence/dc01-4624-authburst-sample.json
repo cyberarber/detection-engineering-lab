@@ -1,0 +1,37 @@
+{
+  "_comment": "Module 04 evidence - ONE representative Event 4624 from the live Nessus credentialed scan of DC01. The scan produced ~1,418 of these (Wazuh rule.id 92657, LogonType 3) from source 10.10.10.60 in ~11 minutes; this single record is the unit the auth-burst correlation counts. Lab data only (RFC1918 / isolated segment) - no credentials or hashes.",
+  "agent": { "ip": "10.10.10.10", "name": "LAB-DC01", "id": "001" },
+  "manager": { "name": "wazuh-server" },
+  "rule": {
+    "id": "92657",
+    "level": 6,
+    "description": "Successful Remote Logon Detected - User:\\Administrator - NTLM authentication, possible pass-the-hash attack",
+    "groups": ["win_evt_channel", "windows", "authentication_success"],
+    "firedtimes": 1418,
+    "mitre": { "id": ["T1550.002", "T1078.002", "T1021.001"] }
+  },
+  "data": {
+    "win": {
+      "system": {
+        "eventID": "4624",
+        "channel": "Security",
+        "computer": "LAB-DC01.lab.local",
+        "providerName": "Microsoft-Windows-Security-Auditing",
+        "severityValue": "AUDIT_SUCCESS"
+      },
+      "eventdata": {
+        "logonType": "3",
+        "ipAddress": "10.10.10.60",
+        "ipPort": "58986",
+        "targetUserName": "Administrator",
+        "targetDomainName": "LAB",
+        "authenticationPackageName": "NTLM",
+        "lmPackageName": "NTLM V2",
+        "logonProcessName": "NtLmSsp",
+        "workstationName": "nessus.arber.si"
+      }
+    }
+  },
+  "location": "EventChannel",
+  "decoder": { "name": "windows_eventchannel" }
+}

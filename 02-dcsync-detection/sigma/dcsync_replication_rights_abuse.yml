@@ -1,0 +1,41 @@
+title: Active Directory Replication Rights Abuse (DCSync)
+id: b9d9b3f2-7c1a-4e6d-9b2a-3f0c5d8e1a27
+status: experimental
+description: >
+  Detects a non-machine, non-replication account exercising the directory
+  replication control-access rights (DS-Replication-Get-Changes and
+  DS-Replication-Get-Changes-All). This is the DCSync technique used by
+  Mimikatz (lsadump::dcsync) and impacket-secretsdump to pull password
+  hashes from a domain controller by impersonating a replication peer over
+  MS-DRSR, without touching LSASS on the DC.
+references:
+  - https://attack.mitre.org/techniques/T1003/006/
+  - https://learn.microsoft.com/windows/security/threat-protection/auditing/event-4662
+  - https://github.com/SigmaHQ/sigma  # structure modeled on the official community rule
+author: cyberarber
+date: 2026-12-15
+tags:
+  - attack.credential-access
+  - attack.t1003.006
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4662
+    AccessMask: '0x100'            # Control Access
+    Properties|contains:
+      - '1131f6aa-9c07-11d1-f79f-00c04fc2dcd2'   # DS-Replication-Get-Changes
+      - '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2'   # DS-Replication-Get-Changes-All
+      - '89e95b76-444d-4c62-991a-0facbeda640c'   # DS-Replication-Get-Changes-In-Filtered-Set
+  filter_machine_accounts:
+    SubjectUserName|endswith: '$'   # real DCs replicate as machine accounts
+  filter_sync_accounts:
+    SubjectUserName|startswith:
+      - 'MSOL_'                     # Azure AD Connect
+      - 'AAD_'
+  condition: selection and not 1 of filter_*
+falsepositives:
+  - Domain controllers performing normal replication (machine accounts, excluded above)
+  - Azure AD Connect / directory-sync service accounts (allow-list the specific account)
+level: high

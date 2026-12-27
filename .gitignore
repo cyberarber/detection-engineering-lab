@@ -1,0 +1,43 @@
+# --- Secrets / loot / credentials (NEVER publish) ---
+*.sam
+*.hive
+*secretsdump*
+*hashes*
+*_samhashes*
+*.ntds
+*.kirbi
+*.ccache
+*.pfx
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+*.ovpn
+.env
+.env.*
+*credential*
+*password*
+*secret*
+*.kdbx
+
+# --- Local-only privacy-gate blocklist (NEVER publish) ---
+.publish-blocklist
+
+# --- Private notes / tracking (NEVER publish) ---
+00-TRACKER.md
+HANDOFF.md
+*-osint-findings.md
+
+# --- Raw datasets (reference only; cite, don't redistribute) ---
+datasets/
+*.evtx
+*.pcap
+*.pcapng
+
+# --- Noise ---
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.venv/
+node_modules/

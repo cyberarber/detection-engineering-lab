@@ -1,0 +1,86 @@
+<!--
+  Module 04 - Credentialed vulnerability scan / network authentication burst
+  ==========================================================================
+  Deploy:   copy these rules into  /var/ossec/etc/rules/local_rules.xml
+            (or a dedicated file under /var/ossec/etc/rules/)
+  Apply:    systemctl restart wazuh-manager     (or reload the ruleset)
+  Validate: /var/ossec/bin/wazuh-analysisd -t   -> loads with NO error
+
+  WHAT THIS DOES (read the KNOWN LIMITATION note below before deploying)
+  ---------------------------------------------------------------------
+  Wazuh's BUILT-IN rule 92657 already fires once per NTLM Type-3 remote logon
+  ("Successful Remote Logon Detected ... NTLM authentication, possible
+  pass-the-hash"). This module is meant to CORRELATE a burst of them from the
+  SAME source IP into one HIGH alert - turning "a thousand pass-the-hash
+  maybes" into "one source is enumerating us".
+
+  Base event confirmed from the live lab scan:
+    rule.id 92657 | win.eventdata.logonType = 3 |
+    win.eventdata.ipAddress = <scanner source> | firedtimes 1400+ per scan
+
+  !!! KNOWN LIMITATION - this composite does NOT fire in my Wazuh 4.14 build !!!
+  ---------------------------------------------------------------------------
+  The base rule 92657 fires hundreds of times per scan (confirmed - see
+  evidence/), and this rule loads cleanly (`wazuh-analysisd -t` reports no
+  error), but the level-12 correlation below never triggers against the live
+  burst. I tested every valid correlation form against a confirmed dense burst
+  (500-1,600 92657 events from one source per scan):
+
+    - if_matched_sid + same_source_ip   -> no fire. Root cause: the
+      windows_eventchannel decoder does NOT populate the standard `srcip`
+      field for 4624 events (the IP exists only as win.eventdata.ipAddress),
+      so same_source_ip groups on an empty key.
+    - if_matched_sid + same_field win.eventdata.ipAddress  -> no fire (this file)
+    - if_matched_sid + frequency only (no grouping)        -> no fire
+    - if_sid + frequency + same_field   -> REJECTED at load:
+      "(1113) Invalid use of frequency/context options" (frequency/context
+      options require if_matched_sid / if_matched_group, not if_sid).
+
+  So in this build an if_matched_sid frequency composite will not tally these
+  eventchannel 4624 events, despite valid syntax and a continuously-firing base
+  rule. The WORKING / validated detections for this behaviour are therefore:
+    (1) the per-logon base signal (built-in rule 92657), which fires live, and
+    (2) the vendor-neutral Sigma event_count correlation in ../sigma/.
+  This file is kept as the correct, intended logic AND as documentation of a
+  real platform limitation - it is NOT currently a live-firing alert here.
+  (Full write-up: ../README.md section 4.)
+
+  COVERAGE NOTE: rule 92657 is NTLM-specific. A Kerberos-configured scanner
+  would not trip it; to cover that, build the same frequency rule on a generic
+  "4624 Type-3 success" base (match win.system.eventID 4624 AND
+  win.eventdata.logonType 3), then if_matched_sid that base here.
+-->
+<group name="windows,authentication_burst,vulnerability_scan,">
+
+  <!--
+    20+ NTLM network logons from the SAME source IP within 120s = a burst.
+    Correct field name is win.eventdata.ipAddress - the "data." prefix seen in
+    the alert JSON is an output artifact; inside the analysis engine the field
+    is win.eventdata.ipAddress. See the KNOWN LIMITATION note above.
+  -->
+  <rule id="100410" level="12" frequency="20" timeframe="120">
+    <if_matched_sid>92657</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Possible credentialed vulnerability scan or host enumeration: 20+ NTLM network logons from $(win.eventdata.ipAddress) in 120s</description>
+    <mitre>
+      <id>T1046</id>
+      <id>T1078.002</id>
+    </mitre>
+    <group>authentication_burst,vulnerability_scan,gpg13_7.1,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <!--
+    ALLOW-LIST a SANCTIONED scanner: an authorized scan is logged (level 3),
+    not alerted, while an UNEXPECTED scanner still fires rule 100410 at level 12.
+    The more specific child rule wins the alert. Replace 10.10.10.60 with your
+    approved scanner IP(s); add more <rule> blocks or widen the regex as needed.
+  -->
+  <rule id="100411" level="3">
+    <if_sid>100410</if_sid>
+    <field name="win.eventdata.ipAddress">^10\.10\.10\.60$</field>
+    <description>Authorized vulnerability scan from sanctioned scanner $(win.eventdata.ipAddress) - allow-listed, logged not alerted</description>
+    <options>no_full_log</options>
+  </rule>
+
+</group>
